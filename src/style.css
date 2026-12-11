@@ -102,3 +102,182 @@ audio{width:100%;height:42px}
  .engine-pill{font-size:8px;padding:8px}.footer{font-size:9px}
 }
 @media(max-width:390px){.hero-icon{display:none}.voice-copy small{font-size:8px}.voice-card{padding:7px}.duration-preview span{font-size:9px}}
+
+
+/* =================================
+   MAIN PAGE NAVIGATION
+================================= */
+
+.main-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #f1f5fb;
+  padding: 5px;
+  border-radius: 12px;
+}
+
+.nav-button {
+  border: 0;
+  background: transparent;
+  color: #718096;
+  padding: 10px 15px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: .2s;
+}
+
+.nav-button:hover {
+  color: var(--blue);
+}
+
+.nav-button.active {
+  background: white;
+  color: var(--blue);
+  box-shadow: 0 2px 8px #1d355710;
+}
+
+/* =================================
+   VIDEO TO VOICE PAGE
+================================= */
+
+.video-workspace {
+  margin-bottom: 22px;
+}
+
+.video-upload-box {
+  min-height: 175px;
+  border: 2px dashed #cbd8ed;
+  border-radius: 16px;
+  background: #f8faff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 22px;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.video-upload-box:hover {
+  border-color: var(--blue);
+  background: #f1f6ff;
+}
+
+.upload-icon {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #eaf1ff;
+  color: var(--blue);
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.video-upload-box strong {
+  color: #233657;
+  font-size: 14px;
+}
+
+.video-upload-box span:last-child {
+  color: #8794a8;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+#videoPreviewArea {
+  margin-top: 18px;
+}
+
+#sourceVideo,
+#finalVideoPreview {
+  display: block;
+  width: 100%;
+  max-height: 430px;
+  background: #101827;
+  border-radius: 13px;
+  object-fit: contain;
+}
+
+#videoFileName {
+  margin-top: 9px;
+  overflow-wrap: anywhere;
+}
+
+#captionStatus,
+#videoVoiceStatus {
+  min-height: 18px;
+  margin-top: 12px;
+}
+
+#downloadFinalVideo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 15px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+#downloadFinalVideo[hidden],
+#finalVideoPreview[hidden],
+#videoPreviewArea[hidden] {
+  display: none !important;
+}
+
+/* =================================
+   RESPONSIVE NAVIGATION
+================================= */
+
+@media(max-width:650px) {
+  .topbar {
+    height: auto;
+    min-height: 64px;
+    padding: 10px 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .brand {
+    font-size: 14px;
+    gap: 7px;
+  }
+
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+  }
+
+  .main-navigation {
+    order: 3;
+    width: 100%;
+  }
+
+  .nav-button {
+    flex: 1;
+    padding: 11px 8px;
+    font-size: 11px;
+  }
+
+  .topbar-right {
+    margin-left: auto;
+  }
+
+  .video-upload-box {
+    min-height: 155px;
+    padding: 17px;
+  }
+
+  #sourceVideo,
+  #finalVideoPreview {
+    max-height: 260px;
+  }
+}
