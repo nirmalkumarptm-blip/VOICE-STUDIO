@@ -75,11 +75,13 @@ const femaleVoices = [
 ];
 
 function showError(message) {
+  if (!ui.error) return;
   ui.error.textContent = message;
   ui.error.classList.remove("hidden");
 }
 
 function clearError() {
+  if (!ui.error) return;
   ui.error.textContent = "";
   ui.error.classList.add("hidden");
 }
@@ -87,9 +89,9 @@ function clearError() {
 async function loadEngine() {
   if (engine) return engine;
 
-  ui.status.textContent = "Loading AI voice model...";
-  ui.percent.textContent = "10%";
-  ui.progressBar.style.width = "10%";
+  if (ui.status) ui.status.textContent = "Loading AI voice model...";
+  if (ui.percent) ui.percent.textContent = "10%";
+  if (ui.progressBar) ui.progressBar.style.width = "10%";
 
   engine = await KokoroTTS.from_pretrained(
     "onnx-community/Kokoro-82M-v1.0-ONNX",
@@ -102,7 +104,7 @@ async function loadEngine() {
   return engine;
 }
 
-// Convert Kokoro audio samples into MP3.
+// Convert mono audio samples into MP3.
 function createMp3(audio) {
   const samples = audio.audio;
   const sampleRate = audio.sampling_rate;
@@ -142,6 +144,8 @@ function renderVoices() {
   const voices = activeGender === "male"
     ? maleVoices
     : femaleVoices;
+
+  if (!ui.voiceGrid) return;
 
   ui.voiceGrid.innerHTML = "";
   ui.voiceCount.textContent = `${voices.length} voices`;
@@ -199,7 +203,6 @@ function renderVoices() {
       selectedVoice = id;
       ui.voiceDescription.textContent =
         `${name} – ${description} selected.`;
-
       renderVoices();
     });
 
@@ -230,15 +233,11 @@ function renderVoices() {
 
         const blob = createMp3(previewResult);
 
-        if (previewUrl) {
-          URL.revokeObjectURL(previewUrl);
-        }
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
 
         previewUrl = URL.createObjectURL(blob);
 
-        if (previewAudio) {
-          previewAudio.pause();
-        }
+        if (previewAudio) previewAudio.pause();
 
         previewContainer.innerHTML = "";
 
@@ -249,6 +248,7 @@ function renderVoices() {
         audioPlayer.style.width = "100%";
         audioPlayer.style.marginTop = "10px";
 
+        previewAudio = audioPlayer;
         previewContainer.appendChild(audioPlayer);
 
         previewButton.textContent = "Preview ready";
@@ -337,9 +337,7 @@ function calculateSpeed(text) {
 
   const chosenSpeed = Number(ui.speed.value) || 1;
 
-  if (target <= 0 || words === 0) {
-    return chosenSpeed;
-  }
+  if (target <= 0 || words === 0) return chosenSpeed;
 
   const estimatedNormalDuration = words / 2.5;
   const durationSpeed = estimatedNormalDuration / target;
@@ -353,7 +351,7 @@ function setProgress(message, percent) {
   ui.progressBar.style.width = `${percent}%`;
 }
 
-// Main voice generation.
+// Main Text to Speech generation.
 ui.generate.addEventListener("click", async () => {
   clearError();
 
@@ -388,9 +386,7 @@ ui.generate.addEventListener("click", async () => {
 
     const blob = createMp3(audio);
 
-    if (audioUrl) {
-      URL.revokeObjectURL(audioUrl);
-    }
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
 
     audioUrl = URL.createObjectURL(blob);
     ui.player.src = audioUrl;
@@ -410,7 +406,6 @@ ui.generate.addEventListener("click", async () => {
       `Actual generated audio duration: ${durationText}`;
 
     ui.result.classList.remove("hidden");
-
     setProgress("MP3 generated successfully!", 100);
 
     ui.result.scrollIntoView({
@@ -433,7 +428,7 @@ ui.generate.addEventListener("click", async () => {
   }
 });
 
-// Download main audio as MP3.
+// Download main Text to Speech audio.
 ui.download.addEventListener("click", () => {
   if (!audioUrl) {
     showError("Generate audio before downloading.");
@@ -466,7 +461,6 @@ updateDuration();
 
 // ==========================================
 // VIDEO TO VOICE - SEPARATE PAGE
-// Existing Text to Speech code remains intact
 // ==========================================
 
 const textPageBtn = $("textPageBtn");
@@ -482,9 +476,15 @@ const videoFileName = $("videoFileName");
 const detectCaptionsBtn = $("detectCaptionsBtn");
 const captionStatus = $("captionStatus");
 
-let uploadedVideoUrl = null;
+const videoGenerateBtn = $("videoGenerateBtn");
+const videoVoiceStatus = $("videoVoiceStatus");
 
-// Switch between Text to Speech and Video to Voice.
+let uploadedVideoUrl = null;
+let detectedCaptions = [];
+let generatedCaptionVoices = [];
+let syncAudioUrl = null;
+
+// Switch between pages.
 if (
   textPageBtn &&
   videoPageBtn &&
@@ -508,6 +508,92 @@ if (
   });
 }
 
+// Create the synchronized MP3 result area dynamically.
+function createSyncAudioResult() {
+  let container = $("syncAudioResult");
+
+  if (container) return container;
+
+  container = document.createElement("section");
+  container.id = "syncAudioResult";
+
+  container.style.cssText = `
+    margin-top: 22px;
+    padding: 20px;
+    background: #ffffff;
+    border: 1px solid #dce2eb;
+    border-radius: 14px;
+  `;
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Synchronized MP3";
+  heading.style.marginTop = "0";
+
+  const description = document.createElement("p");
+  description.textContent =
+    "Your narration is arranged according to the detected video caption timings.";
+
+  description.style.cssText =
+    "color:#64748b; font-size:14px; line-height:1.6;";
+
+  const player = document.createElement("audio");
+  player.id = "syncAudioPlayer";
+  player.controls = true;
+  player.preload = "none";
+  player.style.cssText = "width:100%; margin:12px 0;";
+
+  const download = document.createElement("button");
+  download.type = "button";
+  download.id = "syncAudioDownload";
+  download.textContent = "Download synchronized MP3";
+  download.style.cssText = `
+    width:100%;
+    padding:13px 18px;
+    border:0;
+    border-radius:9px;
+    background:#2563eb;
+    color:white;
+    font-size:14px;
+    font-weight:700;
+    cursor:pointer;
+  `;
+
+  download.addEventListener("click", () => {
+    if (!syncAudioUrl) return;
+
+    const link = document.createElement("a");
+    link.href = syncAudioUrl;
+    link.download = "VOICE-STUDIO-SYNCHRONIZED.mp3";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  });
+
+  container.append(heading, description, player, download);
+
+  const anchor = videoVoiceStatus || videoGenerateBtn;
+
+  if (anchor) {
+    anchor.insertAdjacentElement("afterend", container);
+  } else if (videoToVoicePage) {
+    videoToVoicePage.appendChild(container);
+  }
+
+  return container;
+}
+
+function clearSyncAudioResult() {
+  const container = $("syncAudioResult");
+
+  if (container) container.remove();
+
+  if (syncAudioUrl) {
+    URL.revokeObjectURL(syncAudioUrl);
+    syncAudioUrl = null;
+  }
+}
+
 // Upload and preview video.
 if (videoFile && sourceVideo) {
   videoFile.addEventListener("change", () => {
@@ -521,33 +607,41 @@ if (videoFile && sourceVideo) {
       return;
     }
 
-    // Remove previous video URL.
     if (uploadedVideoUrl) {
       URL.revokeObjectURL(uploadedVideoUrl);
     }
 
-    uploadedVideoUrl = URL.createObjectURL(file);
+    clearSyncAudioResult();
 
-    // Show uploaded video.
+    detectedCaptions = [];
+    generatedCaptionVoices = [];
+
+    if (videoGenerateBtn) {
+      videoGenerateBtn.disabled = true;
+      videoGenerateBtn.textContent = "Generate synchronized MP3";
+    }
+
+    const captionList = $("detectedCaptionsList");
+    if (captionList) captionList.remove();
+
+    uploadedVideoUrl = URL.createObjectURL(file);
     sourceVideo.src = uploadedVideoUrl;
 
-    if (videoPreviewArea) {
-      videoPreviewArea.hidden = false;
-    }
-
-    if (videoFileName) {
-      videoFileName.textContent = file.name;
-    }
+    if (videoPreviewArea) videoPreviewArea.hidden = false;
+    if (videoFileName) videoFileName.textContent = file.name;
 
     if (captionStatus) {
       captionStatus.textContent =
-        "Video uploaded successfully. Caption detection will be added next.";
+        "Video uploaded. Ready to detect English captions.";
     }
 
-    // Enable caption detection after video upload.
-if (detectCaptionsBtn) {
-  detectCaptionsBtn.disabled = false;
-}
+    if (detectCaptionsBtn) {
+      detectCaptionsBtn.disabled = false;
+    }
+
+    if (videoVoiceStatus) {
+      videoVoiceStatus.textContent = "";
+    }
 
     sourceVideo.load();
   });
@@ -557,8 +651,6 @@ if (detectCaptionsBtn) {
 // ==========================================
 // ENGLISH CAPTION DETECTION - OCR
 // ==========================================
-
-let detectedCaptions = [];
 
 function waitForVideoSeek(video, time) {
   return new Promise((resolve, reject) => {
@@ -582,8 +674,10 @@ function waitForVideoSeek(video, time) {
 
     video.currentTime = time;
 
-    if (Math.abs(video.currentTime - time) < 0.01 &&
-        video.readyState >= 2) {
+    if (
+      Math.abs(video.currentTime - time) < 0.01 &&
+      video.readyState >= 2
+    ) {
       cleanup();
       resolve();
     }
@@ -605,7 +699,7 @@ function extractCaptionFrame(video) {
   const width = video.videoWidth;
   const height = video.videoHeight;
 
-  // Read the bottom 40% of the video frame.
+  // Scan the lower 40% where subtitles commonly appear.
   const cropY = Math.floor(height * 0.60);
   const cropHeight = height - cropY;
 
@@ -640,8 +734,10 @@ if (detectCaptionsBtn) {
       return;
     }
 
-    if (!Number.isFinite(sourceVideo.duration) ||
-        sourceVideo.duration <= 0) {
+    if (
+      !Number.isFinite(sourceVideo.duration) ||
+      sourceVideo.duration <= 0
+    ) {
       captionStatus.textContent = "Video is not ready yet.";
       return;
     }
@@ -649,7 +745,11 @@ if (detectCaptionsBtn) {
     detectCaptionsBtn.disabled = true;
     detectCaptionsBtn.textContent = "Scanning captions...";
 
+    if (videoGenerateBtn) videoGenerateBtn.disabled = true;
+
+    clearSyncAudioResult();
     detectedCaptions = [];
+    generatedCaptionVoices = [];
 
     let worker = null;
 
@@ -674,7 +774,6 @@ if (detectCaptionsBtn) {
         await waitForVideoSeek(sourceVideo, time);
 
         const canvas = extractCaptionFrame(sourceVideo);
-
         const result = await worker.recognize(canvas);
 
         const rawText = result.data.text || "";
@@ -705,10 +804,10 @@ if (detectCaptionsBtn) {
         );
 
         captionStatus.textContent =
-          `Scanning video... ${progress}%`;
+          `Scanning video captions... ${progress}%`;
       }
 
-      // Group repeated caption text into time intervals.
+      // Group consecutive repeated caption readings.
       const grouped = [];
 
       for (const sample of samples) {
@@ -739,10 +838,9 @@ if (detectCaptionsBtn) {
 
       displayDetectedCaptions();
 
-      // Enable voice generation only when captions are detected.
-if (videoGenerateBtn) {
-  videoGenerateBtn.disabled = detectedCaptions.length === 0;
-}
+      if (videoGenerateBtn) {
+        videoGenerateBtn.disabled = detectedCaptions.length === 0;
+      }
 
       captionStatus.textContent =
         detectedCaptions.length > 0
@@ -756,9 +854,7 @@ if (videoGenerateBtn) {
         `Caption detection failed: ${error.message}`;
 
     } finally {
-      if (worker) {
-        await worker.terminate();
-      }
+      if (worker) await worker.terminate();
 
       detectCaptionsBtn.disabled = false;
       detectCaptionsBtn.textContent = "Detect captions";
@@ -766,14 +862,13 @@ if (videoGenerateBtn) {
   });
 }
 
-// Display detected captions on the page.
+// Display detected captions and their timings.
 function displayDetectedCaptions() {
   let container = $("detectedCaptionsList");
 
   if (!container) {
     container = document.createElement("div");
     container.id = "detectedCaptionsList";
-
     captionStatus.insertAdjacentElement("afterend", container);
   }
 
@@ -789,11 +884,11 @@ function displayDetectedCaptions() {
     const item = document.createElement("div");
 
     item.style.cssText = `
-      padding: 12px;
-      margin: 10px 0;
-      background: #ffffff;
-      border: 1px solid #dce2eb;
-      border-radius: 10px;
+      padding:12px;
+      margin:10px 0;
+      background:#ffffff;
+      border:1px solid #dce2eb;
+      border-radius:10px;
     `;
 
     const text = document.createElement("p");
@@ -810,13 +905,122 @@ function displayDetectedCaptions() {
 
 
 // ==========================================
-// VIDEO TO VOICE - CAPTION VOICE GENERATION
+// BUILD ONE TIMED AUDIO TRACK
 // ==========================================
 
-let generatedCaptionVoices = [];
+// Stretch or shorten a voice clip to fit its caption interval.
+// This uses resampling, so extreme timing changes can affect voice pitch.
+function fitAudioToDuration(samples, targetLength) {
+  const output = new Float32Array(targetLength);
 
-const videoGenerateBtn = $("videoGenerateBtn");
-const videoVoiceStatus = $("videoVoiceStatus");
+  if (!samples || samples.length === 0 || targetLength <= 0) {
+    return output;
+  }
+
+  if (targetLength === 1) {
+    output[0] = samples[0];
+    return output;
+  }
+
+  const sourceLast = samples.length - 1;
+
+  for (let i = 0; i < targetLength; i++) {
+    const position =
+      (i / Math.max(1, targetLength - 1)) * sourceLast;
+
+    const left = Math.floor(position);
+    const right = Math.min(sourceLast, left + 1);
+    const fraction = position - left;
+
+    output[i] =
+      samples[left] * (1 - fraction) +
+      samples[right] * fraction;
+  }
+
+  return output;
+}
+
+function buildSynchronizedAudio(voices, videoDuration) {
+  if (!voices.length) {
+    throw new Error("No generated caption voices are available.");
+  }
+
+  const sampleRate = voices[0].sampleRate;
+
+  if (!sampleRate || !Number.isFinite(sampleRate)) {
+    throw new Error("Invalid audio sample rate.");
+  }
+
+  // Prevent extremely large memory allocations.
+  if (videoDuration > 20 * 60) {
+    throw new Error(
+      "This video is longer than 20 minutes. Please use a shorter video."
+    );
+  }
+
+  const totalSamples = Math.ceil(videoDuration * sampleRate);
+  const mixedAudio = new Float32Array(totalSamples);
+
+  for (const item of voices) {
+    if (!item.audio || item.audio.length === 0) continue;
+
+    const startSample = Math.max(
+      0,
+      Math.floor(item.start * sampleRate)
+    );
+
+    const endSample = Math.min(
+      totalSamples,
+      Math.ceil(item.end * sampleRate)
+    );
+
+    const targetLength = endSample - startSample;
+
+    if (targetLength <= 0) continue;
+
+    const fitted = fitAudioToDuration(
+      item.audio,
+      targetLength
+    );
+
+    // Short fades help prevent clicks at caption boundaries.
+    const fadeLength = Math.min(
+      Math.floor(sampleRate * 0.015),
+      Math.floor(targetLength / 2)
+    );
+
+    for (let i = 0; i < fitted.length; i++) {
+      let fade = 1;
+
+      if (fadeLength > 0 && i < fadeLength) {
+        fade = i / fadeLength;
+      } else if (
+        fadeLength > 0 &&
+        i >= fitted.length - fadeLength
+      ) {
+        fade = (fitted.length - 1 - i) / fadeLength;
+      }
+
+      const index = startSample + i;
+      mixedAudio[index] += fitted[i] * Math.max(0, fade);
+    }
+  }
+
+  // Soft limiting prevents overlapping captions from clipping.
+  for (let i = 0; i < mixedAudio.length; i++) {
+    mixedAudio[i] = Math.tanh(mixedAudio[i] * 1.15) * 0.95;
+  }
+
+  return {
+    audio: mixedAudio,
+    sampling_rate: sampleRate
+  };
+}
+
+
+// ==========================================
+// GENERATE SYNCHRONIZED MP3
+// ==========================================
 
 if (videoGenerateBtn) {
   videoGenerateBtn.addEventListener("click", async () => {
@@ -828,9 +1032,20 @@ if (videoGenerateBtn) {
       return;
     }
 
+    if (
+      !sourceVideo ||
+      !Number.isFinite(sourceVideo.duration) ||
+      sourceVideo.duration <= 0
+    ) {
+      videoVoiceStatus.textContent =
+        "Please upload a valid video first.";
+      return;
+    }
+
     videoGenerateBtn.disabled = true;
     videoGenerateBtn.textContent = "Generating voices...";
 
+    clearSyncAudioResult();
     generatedCaptionVoices = [];
 
     try {
@@ -839,13 +1054,11 @@ if (videoGenerateBtn) {
       for (let i = 0; i < detectedCaptions.length; i++) {
         const caption = detectedCaptions[i];
 
-        if (videoVoiceStatus) {
-          videoVoiceStatus.textContent =
-            `Generating voice ${i + 1} of ${detectedCaptions.length}...`;
-        }
+        videoVoiceStatus.textContent =
+          `Generating caption voice ${i + 1} of ${detectedCaptions.length}...`;
 
         const targetDuration = Math.max(
-          0.5,
+          0.25,
           caption.end - caption.start
         );
 
@@ -866,9 +1079,6 @@ if (videoGenerateBtn) {
           speed
         });
 
-        const actualDuration =
-          audio.audio.length / audio.sampling_rate;
-
         generatedCaptionVoices.push({
           number: caption.number,
           text: caption.text,
@@ -876,25 +1086,52 @@ if (videoGenerateBtn) {
           end: caption.end,
           voice: selectedVoice,
           audio: audio.audio,
-          sampleRate: audio.sampling_rate,
-          actualDuration
+          sampleRate: audio.sampling_rate
         });
       }
 
-      if (videoVoiceStatus) {
-        videoVoiceStatus.textContent =
-          `Successfully generated ${generatedCaptionVoices.length} caption voices.`;
-      }
+      videoVoiceStatus.textContent =
+        "Combining voices according to caption timings...";
 
-      videoGenerateBtn.textContent = "Voices generated";
+      const timedAudio = buildSynchronizedAudio(
+        generatedCaptionVoices,
+        sourceVideo.duration
+      );
+
+      videoVoiceStatus.textContent =
+        "Converting synchronized audio to MP3...";
+
+      const blob = createMp3(timedAudio);
+
+      if (syncAudioUrl) URL.revokeObjectURL(syncAudioUrl);
+
+      syncAudioUrl = URL.createObjectURL(blob);
+
+      const resultContainer = createSyncAudioResult();
+      const player = resultContainer.querySelector("#syncAudioPlayer");
+
+      player.src = syncAudioUrl;
+
+      const mins = Math.floor(sourceVideo.duration / 60);
+      const secs = Math.floor(sourceVideo.duration % 60);
+      const durationText =
+        `${mins}:${String(secs).padStart(2, "0")}`;
+
+      videoVoiceStatus.textContent =
+        `Synchronized MP3 created successfully. ${generatedCaptionVoices.length} caption voices arranged across ${durationText}.`;
+
+      resultContainer.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest"
+      });
+
+      videoGenerateBtn.textContent = "Generate again";
 
     } catch (error) {
       console.error("Video voice generation error:", error);
 
-      if (videoVoiceStatus) {
-        videoVoiceStatus.textContent =
-          `Voice generation failed: ${error.message}`;
-      }
+      videoVoiceStatus.textContent =
+        `Voice generation failed: ${error.message || "Please try again."}`;
 
       videoGenerateBtn.textContent = "Try again";
 
