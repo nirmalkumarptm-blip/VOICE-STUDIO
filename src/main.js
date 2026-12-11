@@ -37,6 +37,7 @@ const ui = {
 
 let engine = null;
 let selectedVoice = "am_michael";
+let selectedVideoVoice = "am_michael";
 let activeGender = "male";
 let audioUrl = null;
 let previewUrl = null;
@@ -148,7 +149,10 @@ function renderVoices() {
   if (!ui.voiceGrid) return;
 
   ui.voiceGrid.innerHTML = "";
-  ui.voiceCount.textContent = `${voices.length} voices`;
+
+  if (ui.voiceCount) {
+    ui.voiceCount.textContent = `${voices.length} voices`;
+  }
 
   voices.forEach(([id, name, description]) => {
     const card = document.createElement("div");
@@ -201,8 +205,12 @@ function renderVoices() {
 
     card.addEventListener("click", () => {
       selectedVoice = id;
-      ui.voiceDescription.textContent =
-        `${name} – ${description} selected.`;
+
+      if (ui.voiceDescription) {
+        ui.voiceDescription.textContent =
+          `${name} – ${description} selected.`;
+      }
+
       renderVoices();
     });
 
@@ -252,15 +260,21 @@ function renderVoices() {
         previewContainer.appendChild(audioPlayer);
 
         previewButton.textContent = "Preview ready";
-        ui.voiceDescription.textContent =
-          `${name} preview is ready. Tap play to listen.`;
+
+        if (ui.voiceDescription) {
+          ui.voiceDescription.textContent =
+            `${name} preview is ready. Tap play to listen.`;
+        }
 
       } catch (error) {
         console.error("Voice preview error:", error);
+
         showError(
           `Preview failed: ${error.message || "Please try again."}`
         );
+
         previewButton.textContent = "Try again";
+
       } finally {
         previewingVoice = null;
         previewButton.disabled = false;
@@ -271,71 +285,85 @@ function renderVoices() {
   });
 }
 
-ui.maleTab.addEventListener("click", () => {
-  activeGender = "male";
-  ui.maleTab.classList.add("active");
-  ui.femaleTab.classList.remove("active");
+if (ui.maleTab) {
+  ui.maleTab.addEventListener("click", () => {
+    activeGender = "male";
+    ui.maleTab.classList.add("active");
+    ui.femaleTab?.classList.remove("active");
 
-  if (!maleVoices.some(([id]) => id === selectedVoice)) {
-    selectedVoice = maleVoices[0][0];
-  }
+    if (!maleVoices.some(([id]) => id === selectedVoice)) {
+      selectedVoice = maleVoices[0][0];
+    }
 
-  renderVoices();
-});
+    renderVoices();
+  });
+}
 
-ui.femaleTab.addEventListener("click", () => {
-  activeGender = "female";
-  ui.femaleTab.classList.add("active");
-  ui.maleTab.classList.remove("active");
+if (ui.femaleTab) {
+  ui.femaleTab.addEventListener("click", () => {
+    activeGender = "female";
+    ui.femaleTab.classList.add("active");
+    ui.maleTab?.classList.remove("active");
 
-  if (!femaleVoices.some(([id]) => id === selectedVoice)) {
-    selectedVoice = femaleVoices[0][0];
-  }
+    if (!femaleVoices.some(([id]) => id === selectedVoice)) {
+      selectedVoice = femaleVoices[0][0];
+    }
 
-  renderVoices();
-});
+    renderVoices();
+  });
+}
 
-ui.text.addEventListener("input", () => {
-  ui.charCount.textContent =
-    `${ui.text.value.length} characters`;
-});
+if (ui.text) {
+  ui.text.addEventListener("input", () => {
+    if (ui.charCount) {
+      ui.charCount.textContent =
+        `${ui.text.value.length} characters`;
+    }
+  });
+}
 
-ui.clear.addEventListener("click", () => {
-  ui.text.value = "";
-  ui.charCount.textContent = "0 characters";
-});
+if (ui.clear) {
+  ui.clear.addEventListener("click", () => {
+    ui.text.value = "";
+    if (ui.charCount) ui.charCount.textContent = "0 characters";
+  });
+}
 
 function updateDuration() {
-  const minutes = Math.max(0, Number(ui.minutes.value) || 0);
+  const minutes = Math.max(0, Number(ui.minutes?.value) || 0);
   const seconds = Math.max(
     0,
-    Math.min(59, Number(ui.seconds.value) || 0)
+    Math.min(59, Number(ui.seconds?.value) || 0)
   );
 
   const total = minutes * 60 + seconds;
   const mm = Math.floor(total / 60);
   const ss = total % 60;
 
-  ui.durationLabel.textContent =
-    `${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+  if (ui.durationLabel) {
+    ui.durationLabel.textContent =
+      `${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}`;
+  }
 }
 
-ui.minutes.addEventListener("input", updateDuration);
-ui.seconds.addEventListener("input", updateDuration);
+ui.minutes?.addEventListener("input", updateDuration);
+ui.seconds?.addEventListener("input", updateDuration);
 
-ui.speed.addEventListener("input", () => {
-  ui.speedValue.textContent =
-    `${Number(ui.speed.value).toFixed(1)}×`;
+ui.speed?.addEventListener("input", () => {
+  if (ui.speedValue) {
+    ui.speedValue.textContent =
+      `${Number(ui.speed.value).toFixed(1)}×`;
+  }
 });
 
 function calculateSpeed(text) {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
 
   const target =
-    (Number(ui.minutes.value) || 0) * 60 +
-    (Number(ui.seconds.value) || 0);
+    (Number(ui.minutes?.value) || 0) * 60 +
+    (Number(ui.seconds?.value) || 0);
 
-  const chosenSpeed = Number(ui.speed.value) || 1;
+  const chosenSpeed = Number(ui.speed?.value) || 1;
 
   if (target <= 0 || words === 0) return chosenSpeed;
 
@@ -346,27 +374,27 @@ function calculateSpeed(text) {
 }
 
 function setProgress(message, percent) {
-  ui.status.textContent = message;
-  ui.percent.textContent = `${percent}%`;
-  ui.progressBar.style.width = `${percent}%`;
+  if (ui.status) ui.status.textContent = message;
+  if (ui.percent) ui.percent.textContent = `${percent}%`;
+  if (ui.progressBar) ui.progressBar.style.width = `${percent}%`;
 }
 
 // Main Text to Speech generation.
-ui.generate.addEventListener("click", async () => {
+ui.generate?.addEventListener("click", async () => {
   clearError();
 
-  const text = ui.text.value.trim();
+  const text = ui.text?.value.trim();
 
   if (!text) {
     showError("Please enter your text first.");
-    ui.text.focus();
+    ui.text?.focus();
     return;
   }
 
   ui.generate.disabled = true;
-  ui.generateText.textContent = "Generating...";
-  ui.progressWrap.classList.remove("hidden");
-  ui.result.classList.add("hidden");
+  if (ui.generateText) ui.generateText.textContent = "Generating...";
+  ui.progressWrap?.classList.remove("hidden");
+  ui.result?.classList.add("hidden");
 
   try {
     setProgress("Preparing AI engine...", 5);
@@ -389,7 +417,8 @@ ui.generate.addEventListener("click", async () => {
     if (audioUrl) URL.revokeObjectURL(audioUrl);
 
     audioUrl = URL.createObjectURL(blob);
-    ui.player.src = audioUrl;
+
+    if (ui.player) ui.player.src = audioUrl;
 
     const duration = audio.audio.length / audio.sampling_rate;
     const mins = Math.floor(duration / 60);
@@ -398,17 +427,22 @@ ui.generate.addEventListener("click", async () => {
     const durationText =
       `${mins}:${String(secs).padStart(2, "0")}`;
 
-    ui.audioName.textContent = "Voice Studio Audio";
-    ui.audioDetails.textContent =
-      `${durationText} • MP3 audio • ${selectedVoice}`;
+    if (ui.audioName) ui.audioName.textContent = "Voice Studio Audio";
 
-    ui.durationResult.textContent =
-      `Actual generated audio duration: ${durationText}`;
+    if (ui.audioDetails) {
+      ui.audioDetails.textContent =
+        `${durationText} • MP3 audio • ${selectedVoice}`;
+    }
 
-    ui.result.classList.remove("hidden");
+    if (ui.durationResult) {
+      ui.durationResult.textContent =
+        `Actual generated audio duration: ${durationText}`;
+    }
+
+    ui.result?.classList.remove("hidden");
     setProgress("MP3 generated successfully!", 100);
 
-    ui.result.scrollIntoView({
+    ui.result?.scrollIntoView({
       behavior: "smooth",
       block: "start"
     });
@@ -424,12 +458,12 @@ ui.generate.addEventListener("click", async () => {
 
   } finally {
     ui.generate.disabled = false;
-    ui.generateText.textContent = "Generate voice";
+    if (ui.generateText) ui.generateText.textContent = "Generate voice";
   }
 });
 
 // Download main Text to Speech audio.
-ui.download.addEventListener("click", () => {
+ui.download?.addEventListener("click", () => {
   if (!audioUrl) {
     showError("Generate audio before downloading.");
     return;
@@ -444,10 +478,10 @@ ui.download.addEventListener("click", () => {
   link.remove();
 });
 
-ui.newAudio.addEventListener("click", () => {
-  ui.result.classList.add("hidden");
-  ui.player.pause();
-  ui.text.focus();
+ui.newAudio?.addEventListener("click", () => {
+  ui.result?.classList.add("hidden");
+  ui.player?.pause();
+  ui.text?.focus();
 
   window.scrollTo({
     top: 0,
@@ -508,6 +542,80 @@ if (
   });
 }
 
+// Add a separate voice selector for Video to Voice.
+function createVideoVoiceSelector() {
+  if ($("videoVoiceSelector")) return;
+
+  const wrapper = document.createElement("div");
+  wrapper.id = "videoVoiceSelector";
+
+  wrapper.style.cssText = `
+    margin: 16px 0;
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #dce2eb;
+    border-radius: 12px;
+  `;
+
+  const label = document.createElement("label");
+  label.textContent = "Choose English Male AI Voice";
+
+  label.style.cssText = `
+    display: block;
+    margin-bottom: 9px;
+    font-weight: 700;
+    color: #172554;
+  `;
+
+  const select = document.createElement("select");
+  select.id = "videoVoiceSelect";
+
+  select.style.cssText = `
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: white;
+    color: #172554;
+    font-size: 14px;
+  `;
+
+  maleVoices.forEach(([id, name, description]) => {
+    const option = document.createElement("option");
+    option.value = id;
+    option.textContent = `${name} - ${description}`;
+    select.appendChild(option);
+  });
+
+  select.value = selectedVideoVoice;
+
+  select.addEventListener("change", () => {
+    selectedVideoVoice = select.value;
+
+    const selected = maleVoices.find(
+      ([id]) => id === selectedVideoVoice
+    );
+
+    if (selected && videoVoiceStatus) {
+      videoVoiceStatus.textContent =
+        `${selected[1]} voice selected.`;
+    }
+  });
+
+  label.appendChild(select);
+  wrapper.appendChild(label);
+
+  if (videoGenerateBtn) {
+    videoGenerateBtn.insertAdjacentElement("beforebegin", wrapper);
+  } else if (videoVoiceStatus) {
+    videoVoiceStatus.insertAdjacentElement("beforebegin", wrapper);
+  } else if (videoToVoicePage) {
+    videoToVoicePage.appendChild(wrapper);
+  }
+}
+
+createVideoVoiceSelector();
+
 // Create the synchronized MP3 result area dynamically.
 function createSyncAudioResult() {
   let container = $("syncAudioResult");
@@ -546,6 +654,7 @@ function createSyncAudioResult() {
   download.type = "button";
   download.id = "syncAudioDownload";
   download.textContent = "Download synchronized MP3";
+
   download.style.cssText = `
     width:100%;
     padding:13px 18px;
@@ -699,7 +808,6 @@ function extractCaptionFrame(video) {
   const width = video.videoWidth;
   const height = video.videoHeight;
 
-  // Scan the lower 40% where subtitles commonly appear.
   const cropY = Math.floor(height * 0.60);
   const cropHeight = height - cropY;
 
@@ -807,7 +915,6 @@ if (detectCaptionsBtn) {
           `Scanning video captions... ${progress}%`;
       }
 
-      // Group consecutive repeated caption readings.
       const grouped = [];
 
       for (const sample of samples) {
@@ -905,41 +1012,11 @@ function displayDetectedCaptions() {
 
 
 // ==========================================
-// BUILD ONE TIMED AUDIO TRACK
+// BUILD NATURAL-SPEED TIMED AUDIO
 // ==========================================
 
-// Stretch or shorten a voice clip to fit its caption interval.
-// This uses resampling, so extreme timing changes can affect voice pitch.
-function fitAudioToDuration(samples, targetLength) {
-  const output = new Float32Array(targetLength);
-
-  if (!samples || samples.length === 0 || targetLength <= 0) {
-    return output;
-  }
-
-  if (targetLength === 1) {
-    output[0] = samples[0];
-    return output;
-  }
-
-  const sourceLast = samples.length - 1;
-
-  for (let i = 0; i < targetLength; i++) {
-    const position =
-      (i / Math.max(1, targetLength - 1)) * sourceLast;
-
-    const left = Math.floor(position);
-    const right = Math.min(sourceLast, left + 1);
-    const fraction = position - left;
-
-    output[i] =
-      samples[left] * (1 - fraction) +
-      samples[right] * fraction;
-  }
-
-  return output;
-}
-
+// Keep the original generated voice samples.
+// Do not stretch audio to fill the subtitle duration.
 function buildSynchronizedAudio(voices, videoDuration) {
   if (!voices.length) {
     throw new Error("No generated caption voices are available.");
@@ -951,7 +1028,6 @@ function buildSynchronizedAudio(voices, videoDuration) {
     throw new Error("Invalid audio sample rate.");
   }
 
-  // Prevent extremely large memory allocations.
   if (videoDuration > 20 * 60) {
     throw new Error(
       "This video is longer than 20 minutes. Please use a shorter video."
@@ -969,46 +1045,40 @@ function buildSynchronizedAudio(voices, videoDuration) {
       Math.floor(item.start * sampleRate)
     );
 
-    const endSample = Math.min(
-      totalSamples,
-      Math.ceil(item.end * sampleRate)
+    // Use the complete original voice clip.
+    const availableSamples = totalSamples - startSample;
+    const copyLength = Math.min(
+      item.audio.length,
+      availableSamples
     );
 
-    const targetLength = endSample - startSample;
+    if (copyLength <= 0) continue;
 
-    if (targetLength <= 0) continue;
-
-    const fitted = fitAudioToDuration(
-      item.audio,
-      targetLength
-    );
-
-    // Short fades help prevent clicks at caption boundaries.
     const fadeLength = Math.min(
-      Math.floor(sampleRate * 0.015),
-      Math.floor(targetLength / 2)
+      Math.floor(sampleRate * 0.01),
+      Math.floor(copyLength / 2)
     );
 
-    for (let i = 0; i < fitted.length; i++) {
+    for (let i = 0; i < copyLength; i++) {
       let fade = 1;
 
       if (fadeLength > 0 && i < fadeLength) {
         fade = i / fadeLength;
       } else if (
         fadeLength > 0 &&
-        i >= fitted.length - fadeLength
+        i >= copyLength - fadeLength
       ) {
-        fade = (fitted.length - 1 - i) / fadeLength;
+        fade = (copyLength - 1 - i) / fadeLength;
       }
 
-      const index = startSample + i;
-      mixedAudio[index] += fitted[i] * Math.max(0, fade);
+      mixedAudio[startSample + i] +=
+        item.audio[i] * Math.max(0, fade);
     }
   }
 
-  // Soft limiting prevents overlapping captions from clipping.
+  // Prevent clipping when generated voices overlap.
   for (let i = 0; i < mixedAudio.length; i++) {
-    mixedAudio[i] = Math.tanh(mixedAudio[i] * 1.15) * 0.95;
+    mixedAudio[i] = Math.tanh(mixedAudio[i] * 1.05) * 0.95;
   }
 
   return {
@@ -1037,8 +1107,10 @@ if (videoGenerateBtn) {
       !Number.isFinite(sourceVideo.duration) ||
       sourceVideo.duration <= 0
     ) {
-      videoVoiceStatus.textContent =
-        "Please upload a valid video first.";
+      if (videoVoiceStatus) {
+        videoVoiceStatus.textContent =
+          "Please upload a valid video first.";
+      }
       return;
     }
 
@@ -1054,29 +1126,15 @@ if (videoGenerateBtn) {
       for (let i = 0; i < detectedCaptions.length; i++) {
         const caption = detectedCaptions[i];
 
-        videoVoiceStatus.textContent =
-          `Generating caption voice ${i + 1} of ${detectedCaptions.length}...`;
+        if (videoVoiceStatus) {
+          videoVoiceStatus.textContent =
+            `Generating voice ${i + 1} of ${detectedCaptions.length}...`;
+        }
 
-        const targetDuration = Math.max(
-          0.25,
-          caption.end - caption.start
-        );
-
-        const wordCount = caption.text
-          .trim()
-          .split(/\s+/)
-          .filter(Boolean).length;
-
-        const estimatedDuration = wordCount / 2.5;
-
-        const speed = Math.max(
-          0.5,
-          Math.min(2, estimatedDuration / targetDuration)
-        );
-
+        // Fixed natural generation speed.
         const audio = await tts.generate(caption.text, {
-          voice: selectedVoice,
-          speed
+          voice: selectedVideoVoice,
+          speed: 1
         });
 
         generatedCaptionVoices.push({
@@ -1084,22 +1142,29 @@ if (videoGenerateBtn) {
           text: caption.text,
           start: caption.start,
           end: caption.end,
-          voice: selectedVoice,
+          voice: selectedVideoVoice,
           audio: audio.audio,
           sampleRate: audio.sampling_rate
         });
+
+        // Allow the browser to update the progress text.
+        await new Promise(resolve => setTimeout(resolve, 0));
       }
 
-      videoVoiceStatus.textContent =
-        "Combining voices according to caption timings...";
+      if (videoVoiceStatus) {
+        videoVoiceStatus.textContent =
+          "Combining natural-speed voices...";
+      }
 
       const timedAudio = buildSynchronizedAudio(
         generatedCaptionVoices,
         sourceVideo.duration
       );
 
-      videoVoiceStatus.textContent =
-        "Converting synchronized audio to MP3...";
+      if (videoVoiceStatus) {
+        videoVoiceStatus.textContent =
+          "Converting synchronized audio to MP3...";
+      }
 
       const blob = createMp3(timedAudio);
 
@@ -1114,11 +1179,22 @@ if (videoGenerateBtn) {
 
       const mins = Math.floor(sourceVideo.duration / 60);
       const secs = Math.floor(sourceVideo.duration % 60);
+
       const durationText =
         `${mins}:${String(secs).padStart(2, "0")}`;
 
-      videoVoiceStatus.textContent =
-        `Synchronized MP3 created successfully. ${generatedCaptionVoices.length} caption voices arranged across ${durationText}.`;
+      const selectedVoiceInfo = maleVoices.find(
+        ([id]) => id === selectedVideoVoice
+      );
+
+      const voiceName = selectedVoiceInfo
+        ? selectedVoiceInfo[1]
+        : selectedVideoVoice;
+
+      if (videoVoiceStatus) {
+        videoVoiceStatus.textContent =
+          `MP3 created successfully! ${generatedCaptionVoices.length} captions processed. Voice: ${voiceName}. Duration: ${durationText}.`;
+      }
 
       resultContainer.scrollIntoView({
         behavior: "smooth",
@@ -1130,8 +1206,10 @@ if (videoGenerateBtn) {
     } catch (error) {
       console.error("Video voice generation error:", error);
 
-      videoVoiceStatus.textContent =
-        `Voice generation failed: ${error.message || "Please try again."}`;
+      if (videoVoiceStatus) {
+        videoVoiceStatus.textContent =
+          `Voice generation failed: ${error.message || "Please try again."}`;
+      }
 
       videoGenerateBtn.textContent = "Try again";
 
