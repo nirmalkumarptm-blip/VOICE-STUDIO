@@ -197,15 +197,6 @@ audio{width:100%;height:42px}
 }
 
 #sourceVideo,
-#finalVideoPreview {
-  display: block;
-  width: 100%;
-  max-height: 430px;
-  background: #101827;
-  border-radius: 13px;
-  object-fit: contain;
-}
-
 #videoFileName {
   margin-top: 9px;
   overflow-wrap: anywhere;
@@ -217,17 +208,6 @@ audio{width:100%;height:42px}
   margin-top: 12px;
 }
 
-#downloadFinalVideo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 15px;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-#downloadFinalVideo[hidden],
-#finalVideoPreview[hidden],
 #videoPreviewArea[hidden] {
   display: none !important;
 }
