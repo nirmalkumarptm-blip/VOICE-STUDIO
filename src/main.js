@@ -739,6 +739,11 @@ if (detectCaptionsBtn) {
 
       displayDetectedCaptions();
 
+      // Enable voice generation only when captions are detected.
+if (videoGenerateBtn) {
+  videoGenerateBtn.disabled = detectedCaptions.length === 0;
+}
+
       captionStatus.textContent =
         detectedCaptions.length > 0
           ? `Detection complete! ${detectedCaptions.length} caption segments found.`
