@@ -462,3 +462,93 @@ ui.newAudio.addEventListener("click", () => {
 
 renderVoices();
 updateDuration();
+
+
+// ==========================================
+// VIDEO TO VOICE - SEPARATE PAGE
+// Existing Text to Speech code remains intact
+// ==========================================
+
+const textPageBtn = $("textPageBtn");
+const videoPageBtn = $("videoPageBtn");
+
+const textToSpeechPage = $("textToSpeechPage");
+const videoToVoicePage = $("videoToVoicePage");
+
+const videoFile = $("videoFile");
+const videoPreviewArea = $("videoPreviewArea");
+const sourceVideo = $("sourceVideo");
+const videoFileName = $("videoFileName");
+const detectCaptionsBtn = $("detectCaptionsBtn");
+const captionStatus = $("captionStatus");
+
+let uploadedVideoUrl = null;
+
+// Switch between Text to Speech and Video to Voice.
+if (
+  textPageBtn &&
+  videoPageBtn &&
+  textToSpeechPage &&
+  videoToVoicePage
+) {
+  textPageBtn.addEventListener("click", () => {
+    textToSpeechPage.hidden = false;
+    videoToVoicePage.hidden = true;
+
+    textPageBtn.classList.add("active");
+    videoPageBtn.classList.remove("active");
+  });
+
+  videoPageBtn.addEventListener("click", () => {
+    textToSpeechPage.hidden = true;
+    videoToVoicePage.hidden = false;
+
+    videoPageBtn.classList.add("active");
+    textPageBtn.classList.remove("active");
+  });
+}
+
+// Upload and preview video.
+if (videoFile && sourceVideo) {
+  videoFile.addEventListener("change", () => {
+    const file = videoFile.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("video/")) {
+      alert("Please select a valid video file.");
+      videoFile.value = "";
+      return;
+    }
+
+    // Remove previous video URL.
+    if (uploadedVideoUrl) {
+      URL.revokeObjectURL(uploadedVideoUrl);
+    }
+
+    uploadedVideoUrl = URL.createObjectURL(file);
+
+    // Show uploaded video.
+    sourceVideo.src = uploadedVideoUrl;
+
+    if (videoPreviewArea) {
+      videoPreviewArea.hidden = false;
+    }
+
+    if (videoFileName) {
+      videoFileName.textContent = file.name;
+    }
+
+    if (captionStatus) {
+      captionStatus.textContent =
+        "Video uploaded successfully. Caption detection will be added next.";
+    }
+
+    // Keep detection disabled until OCR is implemented.
+    if (detectCaptionsBtn) {
+      detectCaptionsBtn.disabled = true;
+    }
+
+    sourceVideo.load();
+  });
+}
