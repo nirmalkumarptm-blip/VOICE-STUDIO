@@ -544,11 +544,357 @@ if (videoFile && sourceVideo) {
         "Video uploaded successfully. Caption detection will be added next.";
     }
 
-    // Keep detection disabled until OCR is implemented.
-    if (detectCaptionsBtn) {
-      detectCaptionsBtn.disabled = true;
-    }
+    // Enable caption detection after video upload.
+if (detectCaptionsBtn) {
+  detectCaptionsBtn.disabled = false;
+}
 
     sourceVideo.load();
+  });
+}
+
+
+// ==========================================
+// ENGLISH CAPTION DETECTION - OCR
+// ==========================================
+
+let detectedCaptions = [];
+
+function waitForVideoSeek(video, time) {
+  return new Promise((resolve, reject) => {
+    const onSeeked = () => {
+      cleanup();
+      resolve();
+    };
+
+    const onError = () => {
+      cleanup();
+      reject(new Error("Unable to read this video frame."));
+    };
+
+    const cleanup = () => {
+      video.removeEventListener("seeked", onSeeked);
+      video.removeEventListener("error", onError);
+    };
+
+    video.addEventListener("seeked", onSeeked, { once: true });
+    video.addEventListener("error", onError, { once: true });
+
+    video.currentTime = time;
+
+    if (Math.abs(video.currentTime - time) < 0.01 &&
+        video.readyState >= 2) {
+      cleanup();
+      resolve();
+    }
+  });
+}
+
+function normalizeCaption(text) {
+  return text
+    .replace(/\s+/g, " ")
+    .replace(/[^\w\s.,!?'-]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+function extractCaptionFrame(video) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+
+  const width = video.videoWidth;
+  const height = video.videoHeight;
+
+  // Read the bottom 40% of the video frame.
+  const cropY = Math.floor(height * 0.60);
+  const cropHeight = height - cropY;
+
+  canvas.width = width;
+  canvas.height = cropHeight;
+
+  ctx.drawImage(
+    video,
+    0,
+    cropY,
+    width,
+    cropHeight,
+    0,
+    0,
+    width,
+    cropHeight
+  );
+
+  return canvas;
+}
+
+if (detectCaptionsBtn) {
+  detectCaptionsBtn.addEventListener("click", async () => {
+    if (!sourceVideo || !sourceVideo.src) {
+      captionStatus.textContent = "Please upload a video first.";
+      return;
+    }
+
+    if (!window.Tesseract) {
+      captionStatus.textContent =
+        "OCR engine not loaded. Refresh the page and try again.";
+      return;
+    }
+
+    if (!Number.isFinite(sourceVideo.duration) ||
+        sourceVideo.duration <= 0) {
+      captionStatus.textContent = "Video is not ready yet.";
+      return;
+    }
+
+    detectCaptionsBtn.disabled = true;
+    detectCaptionsBtn.textContent = "Scanning captions...";
+
+    detectedCaptions = [];
+
+    let worker = null;
+
+    try {
+      sourceVideo.pause();
+
+      captionStatus.textContent = "Loading English OCR engine...";
+
+      worker = await window.Tesseract.createWorker("eng");
+
+      const duration = sourceVideo.duration;
+      const interval = 0.7;
+      const samples = [];
+
+      const totalFrames = Math.ceil(duration / interval);
+
+      for (let i = 0; i < totalFrames; i++) {
+        const time = Math.min(i * interval, duration - 0.05);
+
+        if (time < 0) break;
+
+        await waitForVideoSeek(sourceVideo, time);
+
+        const canvas = extractCaptionFrame(sourceVideo);
+
+        const result = await worker.recognize(canvas);
+
+        const rawText = result.data.text || "";
+        const confidence = result.data.confidence || 0;
+
+        const captionText = rawText
+          .replace(/\n+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+
+        const key = normalizeCaption(captionText);
+
+        if (
+          captionText.length >= 3 &&
+          confidence >= 35 &&
+          /[a-zA-Z]/.test(captionText)
+        ) {
+          samples.push({
+            time,
+            text: captionText,
+            key
+          });
+        }
+
+        const progress = Math.min(
+          99,
+          Math.round(((i + 1) / totalFrames) * 100)
+        );
+
+        captionStatus.textContent =
+          `Scanning video... ${progress}%`;
+      }
+
+      // Group repeated caption text into time intervals.
+      const grouped = [];
+
+      for (const sample of samples) {
+        const previous = grouped[grouped.length - 1];
+
+        if (
+          previous &&
+          previous.key === sample.key &&
+          sample.time - previous.end <= interval * 2
+        ) {
+          previous.end = sample.time + interval;
+        } else {
+          grouped.push({
+            text: sample.text,
+            key: sample.key,
+            start: sample.time,
+            end: sample.time + interval
+          });
+        }
+      }
+
+      detectedCaptions = grouped.map((caption, index) => ({
+        number: index + 1,
+        text: caption.text,
+        start: Math.max(0, caption.start),
+        end: Math.min(duration, caption.end)
+      }));
+
+      displayDetectedCaptions();
+
+      captionStatus.textContent =
+        detectedCaptions.length > 0
+          ? `Detection complete! ${detectedCaptions.length} caption segments found.`
+          : "No readable English captions found. Try a clearer video.";
+
+    } catch (error) {
+      console.error("Caption detection error:", error);
+
+      captionStatus.textContent =
+        `Caption detection failed: ${error.message}`;
+
+    } finally {
+      if (worker) {
+        await worker.terminate();
+      }
+
+      detectCaptionsBtn.disabled = false;
+      detectCaptionsBtn.textContent = "Detect captions";
+    }
+  });
+}
+
+// Display detected captions on the page.
+function displayDetectedCaptions() {
+  let container = $("detectedCaptionsList");
+
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "detectedCaptionsList";
+
+    captionStatus.insertAdjacentElement("afterend", container);
+  }
+
+  container.innerHTML = "";
+
+  if (detectedCaptions.length === 0) return;
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Detected English Captions";
+  container.appendChild(heading);
+
+  detectedCaptions.forEach((caption) => {
+    const item = document.createElement("div");
+
+    item.style.cssText = `
+      padding: 12px;
+      margin: 10px 0;
+      background: #ffffff;
+      border: 1px solid #dce2eb;
+      border-radius: 10px;
+    `;
+
+    const text = document.createElement("p");
+    text.textContent = caption.text;
+
+    const time = document.createElement("small");
+    time.textContent =
+      `${caption.start.toFixed(1)}s – ${caption.end.toFixed(1)}s`;
+
+    item.append(text, time);
+    container.appendChild(item);
+  });
+}
+
+
+// ==========================================
+// VIDEO TO VOICE - CAPTION VOICE GENERATION
+// ==========================================
+
+let generatedCaptionVoices = [];
+
+const videoGenerateBtn = $("videoGenerateBtn");
+const videoVoiceStatus = $("videoVoiceStatus");
+
+if (videoGenerateBtn) {
+  videoGenerateBtn.addEventListener("click", async () => {
+    if (!detectedCaptions.length) {
+      if (videoVoiceStatus) {
+        videoVoiceStatus.textContent =
+          "Please detect captions first.";
+      }
+      return;
+    }
+
+    videoGenerateBtn.disabled = true;
+    videoGenerateBtn.textContent = "Generating voices...";
+
+    generatedCaptionVoices = [];
+
+    try {
+      const tts = await loadEngine();
+
+      for (let i = 0; i < detectedCaptions.length; i++) {
+        const caption = detectedCaptions[i];
+
+        if (videoVoiceStatus) {
+          videoVoiceStatus.textContent =
+            `Generating voice ${i + 1} of ${detectedCaptions.length}...`;
+        }
+
+        const targetDuration = Math.max(
+          0.5,
+          caption.end - caption.start
+        );
+
+        const wordCount = caption.text
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean).length;
+
+        const estimatedDuration = wordCount / 2.5;
+
+        const speed = Math.max(
+          0.5,
+          Math.min(2, estimatedDuration / targetDuration)
+        );
+
+        const audio = await tts.generate(caption.text, {
+          voice: selectedVoice,
+          speed
+        });
+
+        const actualDuration =
+          audio.audio.length / audio.sampling_rate;
+
+        generatedCaptionVoices.push({
+          number: caption.number,
+          text: caption.text,
+          start: caption.start,
+          end: caption.end,
+          voice: selectedVoice,
+          audio: audio.audio,
+          sampleRate: audio.sampling_rate,
+          actualDuration
+        });
+      }
+
+      if (videoVoiceStatus) {
+        videoVoiceStatus.textContent =
+          `Successfully generated ${generatedCaptionVoices.length} caption voices.`;
+      }
+
+      videoGenerateBtn.textContent = "Voices generated";
+
+    } catch (error) {
+      console.error("Video voice generation error:", error);
+
+      if (videoVoiceStatus) {
+        videoVoiceStatus.textContent =
+          `Voice generation failed: ${error.message}`;
+      }
+
+      videoGenerateBtn.textContent = "Try again";
+
+    } finally {
+      videoGenerateBtn.disabled = false;
+    }
   });
 }
