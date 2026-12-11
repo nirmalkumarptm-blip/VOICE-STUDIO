@@ -1,3 +1,4 @@
+
 {
   "name": "voice-studio",
   "private": true,
@@ -9,9 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-  "kokoro-js": "^1.2.1",
-  "@breezystack/lamejs": "^1.2.7"
-}
+    "kokoro-js": "^1.2.1",
+    "@breezystack/lamejs": "^1.2.7"
+  },
   "devDependencies": {
     "vite": "^6.1.0"
   }
