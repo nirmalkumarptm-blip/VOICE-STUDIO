@@ -1,21 +1,32 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f4f7fc">
-  <meta name="description" content="VOICE STUDIO - AI Text to Speech">
-  <title>VOICE STUDIO | AI Text to Speech</title>
+  <meta name="description" content="VOICE STUDIO - AI Text to Speech and Video to Voice">
+  <title>VOICE STUDIO | AI Voice Workspace</title>
 </head>
 <body>
 
   <div id="app">
 
     <header class="topbar">
-      <a class="brand" href="#">
+      <a class="brand" href="#" id="homeLink">
         <span class="brand-mark">V</span>
         <span>VOICE<span class="brand-light">STUDIO</span></span>
       </a>
+
+      <nav class="main-navigation">
+        <button class="nav-button active" id="textPageBtn" type="button">
+          Text to Speech
+        </button>
+        <button class="nav-button" id="videoPageBtn" type="button">
+          Video to Voice
+        </button>
+      </nav>
+
       <div class="topbar-right">
         <span class="engine-pill">
           <i></i> BROWSER AI ENGINE
@@ -25,212 +36,294 @@
 
     <main class="page">
 
-      <section class="hero">
-        <div>
-          <p class="eyebrow">YOUR PERSONAL AUDIO WORKSPACE</p>
-          <h1>Turn your words<br><span>into voice.</span></h1>
-          <p class="hero-copy">
-            Create natural English narration with an on-device AI voice model.
-          </p>
-        </div>
+      <!-- TEXT TO SPEECH PAGE -->
+      <div id="textToSpeechPage">
 
-        <div class="hero-icon">
-          <svg viewBox="0 0 120 120" fill="none">
-            <rect x="8" y="8" width="104" height="104" rx="30" fill="#EAF1FF"/>
-            <path d="M60 30v60M47 42v36M34 51v18M73 42v36M86 51v18"
-              stroke="#2563EB" stroke-width="7" stroke-linecap="round"/>
-          </svg>
-        </div>
-      </section>
-
-      <section class="workspace">
-
-        <div class="section-heading">
+        <section class="hero">
           <div>
-            <p class="eyebrow">01 / SCRIPT</p>
-            <h2>Your text</h2>
-          </div>
-          <span class="small-note" id="charCount">0 characters</span>
-        </div>
-
-        <label class="sr-only" for="scriptText">Text to speech</label>
-
-        <textarea id="scriptText"
-          maxlength="5000"
-          placeholder="Paste your documentary script, story, narration or any English text here..."></textarea>
-
-        <div class="text-footer">
-          <span>Tip: Add punctuation for natural pauses.</span>
-          <button class="text-button" id="clearText" type="button">
-            Clear text
-          </button>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">02 / VOICE</p>
-            <h2>Choose your voice</h2>
-          </div>
-          <span class="small-note" id="voiceCount">9 voices</span>
-        </div>
-
-        <div class="voice-tabs">
-          <button class="voice-tab active" id="maleTab" type="button">
-            ♂ Male voices <span>9</span>
-          </button>
-
-          <button class="voice-tab" id="femaleTab" type="button">
-            ♀ Female voices <span>10</span>
-          </button>
-        </div>
-
-        <div class="voice-grid" id="voiceGrid"></div>
-
-        <p class="voice-description" id="voiceDescription">
-          Choose a voice.
-        </p>
-
-        <div class="divider"></div>
-
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">03 / DURATION</p>
-            <h2>Target audio length</h2>
-          </div>
-          <span class="small-note">Custom timing</span>
-        </div>
-
-        <div class="duration-row">
-
-          <label class="field">
-            <span>Minutes</span>
-            <input id="minutes" type="number" min="0" max="180" value="1">
-          </label>
-
-          <span class="time-colon">:</span>
-
-          <label class="field">
-            <span>Seconds</span>
-            <input id="seconds" type="number" min="0" max="59" value="0">
-          </label>
-
-          <div class="duration-preview">
-            <span>Selected duration</span>
-            <strong id="durationLabel">01:00</strong>
-          </div>
-
-        </div>
-
-        <p class="helper">
-          Duration is an estimate. Final audio length depends on speaking speed and pauses.
-        </p>
-
-        <div class="divider"></div>
-
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">04 / VOICE SETTINGS</p>
-            <h2>Fine-tune speech</h2>
-          </div>
-        </div>
-
-        <div class="speed-card">
-
-          <div class="setting-top">
-            <label for="speed">Speaking speed</label>
-            <strong id="speedValue">1.0×</strong>
-          </div>
-
-          <input id="speed" type="range"
-            min="0.5" max="2" step="0.1" value="1">
-
-          <div class="range-labels">
-            <span>Slow</span>
-            <span>Normal</span>
-            <span>Fast</span>
-          </div>
-
-        </div>
-
-        <div class="language-note">
-          <span class="language-icon">EN</span>
-          <div>
-            <strong>Language: English</strong>
-            <small>English neural voice pack</small>
-          </div>
-        </div>
-
-        <div class="generate-area">
-
-          <button class="primary-button" id="generateBtn" type="button">
-            <span class="button-icon">✦</span>
-            <span id="generateText">Generate voice</span>
-            <span class="button-arrow">→</span>
-          </button>
-
-          <div class="progress-wrap hidden" id="progressWrap">
-            <div class="progress-top">
-              <span id="statusText">Preparing AI engine...</span>
-              <span id="progressPercent">0%</span>
-            </div>
-
-            <div class="progress-track">
-              <div id="progressBar"></div>
-            </div>
-
-            <p class="progress-help">
-              First use downloads the speech model. Keep this tab open.
+            <p class="eyebrow">YOUR PERSONAL AUDIO WORKSPACE</p>
+            <h1>Turn your words<br><span>into voice.</span></h1>
+            <p class="hero-copy">
+              Create natural English narration with an on-device AI voice model.
             </p>
           </div>
 
-          <p class="privacy-note">
-            Your script is processed in this browser.
+          <div class="hero-icon">
+            <svg viewBox="0 0 120 120" fill="none">
+              <rect x="8" y="8" width="104" height="104" rx="30" fill="#EAF1FF"/>
+              <path d="M60 30v60M47 42v36M34 51v18M73 42v36M86 51v18"
+                stroke="#2563EB" stroke-width="7" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </section>
+
+        <section class="workspace">
+
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">01 / SCRIPT</p>
+              <h2>Your text</h2>
+            </div>
+            <span class="small-note" id="charCount">0 characters</span>
+          </div>
+
+          <label class="sr-only" for="scriptText">Text to speech</label>
+          <textarea id="scriptText" maxlength="5000"
+            placeholder="Paste your documentary script, story, narration or any English text here..."></textarea>
+
+          <div class="text-footer">
+            <span>Tip: Add punctuation for natural pauses.</span>
+            <button class="text-button" id="clearText" type="button">Clear text</button>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">02 / VOICE</p>
+              <h2>Choose your voice</h2>
+            </div>
+            <span class="small-note" id="voiceCount">9 voices</span>
+          </div>
+
+          <div class="voice-tabs">
+            <button class="voice-tab active" id="maleTab" type="button">
+              ♂ Male voices <span>9</span>
+            </button>
+            <button class="voice-tab" id="femaleTab" type="button">
+              ♀ Female voices <span>10</span>
+            </button>
+          </div>
+
+          <div class="voice-grid" id="voiceGrid"></div>
+          <p class="voice-description" id="voiceDescription">Choose a voice.</p>
+
+          <div class="divider"></div>
+
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">03 / DURATION</p>
+              <h2>Target audio length</h2>
+            </div>
+            <span class="small-note">Custom timing</span>
+          </div>
+
+          <div class="duration-row">
+            <label class="field">
+              <span>Minutes</span>
+              <input id="minutes" type="number" min="0" max="180" value="1">
+            </label>
+            <span class="time-colon">:</span>
+            <label class="field">
+              <span>Seconds</span>
+              <input id="seconds" type="number" min="0" max="59" value="0">
+            </label>
+            <div class="duration-preview">
+              <span>Selected duration</span>
+              <strong id="durationLabel">01:00</strong>
+            </div>
+          </div>
+
+          <p class="helper">
+            Duration is an estimate. Final audio length depends on speaking speed and pauses.
           </p>
 
-          <p class="error-message hidden" id="errorMessage"></p>
+          <div class="divider"></div>
 
-        </div>
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">04 / VOICE SETTINGS</p>
+              <h2>Fine-tune speech</h2>
+            </div>
+          </div>
 
-      </section>
+          <div class="speed-card">
+            <div class="setting-top">
+              <label for="speed">Speaking speed</label>
+              <strong id="speedValue">1.0×</strong>
+            </div>
+            <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1">
+            <div class="range-labels">
+              <span>Slow</span>
+              <span>Normal</span>
+              <span>Fast</span>
+            </div>
+          </div>
 
-      <section class="result-card hidden" id="resultCard">
+          <div class="language-note">
+            <span class="language-icon">EN</span>
+            <div>
+              <strong>Language: English</strong>
+              <small>English neural voice pack</small>
+            </div>
+          </div>
 
-        <div class="result-head">
+          <div class="generate-area">
+            <button class="primary-button" id="generateBtn" type="button">
+              <span class="button-icon">✦</span>
+              <span id="generateText">Generate voice</span>
+              <span class="button-arrow">→</span>
+            </button>
+
+            <div class="progress-wrap hidden" id="progressWrap">
+              <div class="progress-top">
+                <span id="statusText">Preparing AI engine...</span>
+                <span id="progressPercent">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="progressBar"></div>
+              </div>
+              <p class="progress-help">
+                First use downloads the speech model. Keep this tab open.
+              </p>
+            </div>
+
+            <p class="privacy-note">Your script is processed in this browser.</p>
+            <p class="error-message hidden" id="errorMessage"></p>
+          </div>
+        </section>
+
+        <section class="result-card hidden" id="resultCard">
+          <div class="result-head">
+            <div>
+              <p class="eyebrow">05 / YOUR AUDIO</p>
+              <h2>Generated audio</h2>
+            </div>
+            <span class="ready-pill"><i></i> Ready</span>
+          </div>
+
+          <div class="audio-info">
+            <div class="audio-art">♫</div>
+            <div class="audio-meta">
+              <strong id="audioName">Voice_Studio_Audio</strong>
+              <span id="audioDetails">MP3 audio</span>
+            </div>
+            <span class="format-tag">MP3</span>
+          </div>
+
+          <audio id="audioPlayer" controls></audio>
+
+          <div class="result-actions">
+            <button class="download-button" id="downloadBtn" type="button">
+              ↓ Download MP3
+            </button>
+            <button class="secondary-button" id="newAudioBtn" type="button">
+              Generate another
+            </button>
+          </div>
+
+          <p class="helper" id="durationResult"></p>
+        </section>
+
+      </div>
+
+      <!-- VIDEO TO VOICE PAGE -->
+      <div id="videoToVoicePage" hidden>
+
+        <section class="hero">
           <div>
-            <p class="eyebrow">05 / YOUR AUDIO</p>
-            <h2>Generated audio</h2>
-          </div>
-          <span class="ready-pill"><i></i> Ready</span>
-        </div>
-
-        <div class="audio-info">
-          <div class="audio-art">♫</div>
-
-          <div class="audio-meta">
-            <strong id="audioName">Voice_Studio_Audio</strong>
-            <span id="audioDetails">WAV audio</span>
+            <p class="eyebrow">VIDEO NARRATION WORKSPACE</p>
+            <h1>Turn captions<br><span>into voice.</span></h1>
+            <p class="hero-copy">
+              Upload a silent video. Generate AI narration from its on-screen English captions.
+            </p>
           </div>
 
-          <span class="format-tag">WAV</span>
-        </div>
+          <div class="hero-icon">
+            <svg viewBox="0 0 120 120" fill="none">
+              <rect x="8" y="8" width="104" height="104" rx="30" fill="#EAF1FF"/>
+              <rect x="27" y="34" width="66" height="48" rx="9"
+                stroke="#2563EB" stroke-width="6"/>
+              <path d="M48 46L72 58L48 70V46Z" fill="#2563EB"/>
+            </svg>
+          </div>
+        </section>
 
-        <audio id="audioPlayer" controls></audio>
+        <section class="workspace video-workspace">
 
-        <div class="result-actions">
-          <button class="download-button" id="downloadBtn" type="button">
-            ↓ Download WAV
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">01 / VIDEO</p>
+              <h2>Upload your video</h2>
+            </div>
+            <span class="small-note">MP4 video</span>
+          </div>
+
+          <label class="video-upload-box" for="videoFile">
+            <span class="upload-icon">↑</span>
+            <strong>Choose a video file</strong>
+            <span>Upload a silent video containing English captions</span>
+            <input id="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime" hidden>
+          </label>
+
+          <div id="videoPreviewArea" hidden>
+            <video id="sourceVideo" controls playsinline></video>
+            <p class="small-note" id="videoFileName"></p>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">02 / CAPTION DETECTION</p>
+              <h2>Read video captions</h2>
+            </div>
+          </div>
+
+          <p class="helper">
+            The system will detect visible English captions and their timing from the video.
+          </p>
+
+          <button class="primary-button" id="detectCaptionsBtn" type="button" disabled>
+            <span class="button-icon">✦</span>
+            <span>Detect captions</span>
+            <span class="button-arrow">→</span>
           </button>
 
-          <button class="secondary-button" id="newAudioBtn" type="button">
-            Generate another
+          <div id="captionStatus" class="helper"></div>
+
+          <div class="divider"></div>
+
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">03 / AI VOICE</p>
+              <h2>Generate synchronized voice</h2>
+            </div>
+          </div>
+
+          <p class="helper">
+            Detected captions will be converted into speech and synchronized with their video timing.
+          </p>
+
+          <button class="primary-button" id="videoGenerateBtn" type="button" disabled>
+            <span class="button-icon">✦</span>
+            <span>Generate video voice</span>
+            <span class="button-arrow">→</span>
           </button>
-        </div>
 
-        <p class="helper" id="durationResult"></p>
+          <div id="videoVoiceStatus" class="helper"></div>
 
-      </section>
+          <div class="divider"></div>
+
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">04 / EXPORT</p>
+              <h2>Final video</h2>
+            </div>
+          </div>
+
+          <p class="helper">
+            Your final video with synchronized AI narration will appear here.
+          </p>
+
+          <video id="finalVideoPreview" controls playsinline hidden></video>
+
+          <a id="downloadFinalVideo" class="download-button" hidden download="VOICE-STUDIO-VIDEO.mp4">
+            ↓ Download final video
+          </a>
+
+        </section>
+      </div>
 
       <footer class="footer">
         <span>VOICE STUDIO</span>
