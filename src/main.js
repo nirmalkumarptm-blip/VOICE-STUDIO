@@ -1,3 +1,4 @@
+import "./style.css";
 import { KokoroTTS } from "kokoro-js";
 
 const $ = (selector) => document.querySelector(selector);
