@@ -105,7 +105,6 @@ async function loadEngine() {
   return engine;
 }
 
-// Convert mono audio samples into MP3.
 function createMp3(audio) {
   const samples = audio.audio;
   const sampleRate = audio.sampling_rate;
@@ -139,6 +138,117 @@ function createMp3(audio) {
   }
 
   return new Blob(mp3Chunks, { type: "audio/mpeg" });
+}
+
+// Pitch-preserving time stretching using WSOLA.
+function stretchAudioToDuration(audio, targetDuration) {
+  const input = audio.audio;
+  const sampleRate = audio.sampling_rate;
+
+  if (!input?.length || !sampleRate || targetDuration <= 0) {
+    return audio;
+  }
+
+  const targetLength = Math.round(targetDuration * sampleRate);
+
+  if (Math.abs(targetLength - input.length) < sampleRate * 0.05) {
+    return audio;
+  }
+
+  const windowSize = Math.max(256, Math.round(sampleRate * 0.04));
+  const synthesisHop = Math.max(64, Math.round(sampleRate * 0.01));
+  const overlap = windowSize - synthesisHop;
+  const searchRange = Math.round(sampleRate * 0.01);
+  const rate = input.length / targetLength;
+
+  const output = new Float32Array(targetLength + windowSize);
+
+  const firstLength = Math.min(windowSize, input.length);
+  output.set(input.subarray(0, firstLength), 0);
+
+  let previousInputPosition = 0;
+
+  for (
+    let outputPosition = synthesisHop;
+    outputPosition < targetLength;
+    outputPosition += synthesisHop
+  ) {
+    const expectedInputPosition = Math.round(
+      previousInputPosition + synthesisHop * rate
+    );
+
+    const minimumPosition = Math.max(
+      0,
+      expectedInputPosition - searchRange
+    );
+
+    const maximumPosition = Math.min(
+      input.length - windowSize,
+      expectedInputPosition + searchRange
+    );
+
+    let bestPosition = Math.max(
+      0,
+      Math.min(expectedInputPosition, input.length - windowSize)
+    );
+
+    let bestScore = -Infinity;
+
+    for (
+      let candidate = minimumPosition;
+      candidate <= maximumPosition;
+      candidate += 32
+    ) {
+      let correlation = 0;
+      let inputEnergy = 0;
+      let outputEnergy = 0;
+
+      for (let j = 0; j < overlap; j += 8) {
+        const a = output[outputPosition + j];
+        const b = input[candidate + j];
+
+        correlation += a * b;
+        inputEnergy += b * b;
+        outputEnergy += a * a;
+      }
+
+      const score = correlation /
+        Math.sqrt((inputEnergy + 1e-9) * (outputEnergy + 1e-9));
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestPosition = candidate;
+      }
+    }
+
+    const copyLength = Math.min(
+      windowSize,
+      targetLength - outputPosition
+    );
+
+    for (let j = 0; j < copyLength; j++) {
+      const sourceIndex = bestPosition + j;
+
+      if (sourceIndex >= input.length) break;
+
+      if (j < overlap) {
+        const blend = j / overlap;
+
+        output[outputPosition + j] =
+          output[outputPosition + j] * (1 - blend) +
+          input[sourceIndex] * blend;
+      } else {
+        output[outputPosition + j] = input[sourceIndex];
+      }
+    }
+
+    previousInputPosition = bestPosition;
+  }
+
+  return {
+    audio: output.subarray(0, targetLength),
+    sampling_rate: sampleRate
+  };
 }
 
 function renderVoices() {
@@ -356,21 +466,9 @@ ui.speed?.addEventListener("input", () => {
   }
 });
 
-function calculateSpeed(text) {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-
-  const target =
-    (Number(ui.minutes?.value) || 0) * 60 +
-    (Number(ui.seconds?.value) || 0);
-
-  const chosenSpeed = Number(ui.speed?.value) || 1;
-
-  if (target <= 0 || words === 0) return chosenSpeed;
-
-  const estimatedNormalDuration = words / 2.5;
-  const durationSpeed = estimatedNormalDuration / target;
-
-  return Math.max(0.5, Math.min(2, durationSpeed));
+// Keep selected speech speed. Duration adjustment happens afterwards.
+function calculateSpeed() {
+  return Number(ui.speed?.value) || 1;
 }
 
 function setProgress(message, percent) {
@@ -403,12 +501,22 @@ ui.generate?.addEventListener("click", async () => {
 
     setProgress("Generating your voice...", 40);
 
-    const speed = calculateSpeed(text);
+    const speed = calculateSpeed();
 
-    const audio = await tts.generate(text, {
+    const generatedAudio = await tts.generate(text, {
       voice: selectedVoice,
       speed
     });
+
+    const targetDuration =
+      (Number(ui.minutes?.value) || 0) * 60 +
+      (Number(ui.seconds?.value) || 0);
+
+    setProgress("Adjusting audio duration...", 70);
+
+    const audio = targetDuration > 0
+      ? stretchAudioToDuration(generatedAudio, targetDuration)
+      : generatedAudio;
 
     setProgress("Converting audio to MP3...", 85);
 
@@ -518,7 +626,6 @@ let detectedCaptions = [];
 let generatedCaptionVoices = [];
 let syncAudioUrl = null;
 
-// Switch between pages.
 if (
   textPageBtn &&
   videoPageBtn &&
@@ -542,7 +649,6 @@ if (
   });
 }
 
-// Add a separate voice selector for Video to Voice.
 function createVideoVoiceSelector() {
   if ($("videoVoiceSelector")) return;
 
@@ -616,7 +722,6 @@ function createVideoVoiceSelector() {
 
 createVideoVoiceSelector();
 
-// Create the synchronized MP3 result area dynamically.
 function createSyncAudioResult() {
   let container = $("syncAudioResult");
 
@@ -703,7 +808,6 @@ function clearSyncAudioResult() {
   }
 }
 
-// Upload and preview video.
 if (videoFile && sourceVideo) {
   videoFile.addEventListener("change", () => {
     const file = videoFile.files[0];
@@ -969,7 +1073,6 @@ if (detectCaptionsBtn) {
   });
 }
 
-// Display detected captions and their timings.
 function displayDetectedCaptions() {
   let container = $("detectedCaptionsList");
 
@@ -1015,8 +1118,6 @@ function displayDetectedCaptions() {
 // BUILD NATURAL-SPEED TIMED AUDIO
 // ==========================================
 
-// Keep the original generated voice samples.
-// Do not stretch audio to fill the subtitle duration.
 function buildSynchronizedAudio(voices, videoDuration) {
   if (!voices.length) {
     throw new Error("No generated caption voices are available.");
@@ -1045,7 +1146,6 @@ function buildSynchronizedAudio(voices, videoDuration) {
       Math.floor(item.start * sampleRate)
     );
 
-    // Use the complete original voice clip.
     const availableSamples = totalSamples - startSample;
     const copyLength = Math.min(
       item.audio.length,
@@ -1076,7 +1176,6 @@ function buildSynchronizedAudio(voices, videoDuration) {
     }
   }
 
-  // Prevent clipping when generated voices overlap.
   for (let i = 0; i < mixedAudio.length; i++) {
     mixedAudio[i] = Math.tanh(mixedAudio[i] * 1.05) * 0.95;
   }
@@ -1131,7 +1230,6 @@ if (videoGenerateBtn) {
             `Generating voice ${i + 1} of ${detectedCaptions.length}...`;
         }
 
-        // Fixed natural generation speed.
         const audio = await tts.generate(caption.text, {
           voice: selectedVideoVoice,
           speed: 1
@@ -1147,7 +1245,6 @@ if (videoGenerateBtn) {
           sampleRate: audio.sampling_rate
         });
 
-        // Allow the browser to update the progress text.
         await new Promise(resolve => setTimeout(resolve, 0));
       }
 
