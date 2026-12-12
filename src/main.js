@@ -119,6 +119,7 @@ function createMp3(audio) {
 
     for (let j = 0; j < block.length; j++) {
       const sample = Math.max(-1, Math.min(1, block[j]));
+
       pcm[j] = sample < 0
         ? sample * 32768
         : sample * 32767;
@@ -138,117 +139,6 @@ function createMp3(audio) {
   }
 
   return new Blob(mp3Chunks, { type: "audio/mpeg" });
-}
-
-// Pitch-preserving time stretching using WSOLA.
-function stretchAudioToDuration(audio, targetDuration) {
-  const input = audio.audio;
-  const sampleRate = audio.sampling_rate;
-
-  if (!input?.length || !sampleRate || targetDuration <= 0) {
-    return audio;
-  }
-
-  const targetLength = Math.round(targetDuration * sampleRate);
-
-  if (Math.abs(targetLength - input.length) < sampleRate * 0.05) {
-    return audio;
-  }
-
-  const windowSize = Math.max(256, Math.round(sampleRate * 0.04));
-  const synthesisHop = Math.max(64, Math.round(sampleRate * 0.01));
-  const overlap = windowSize - synthesisHop;
-  const searchRange = Math.round(sampleRate * 0.01);
-  const rate = input.length / targetLength;
-
-  const output = new Float32Array(targetLength + windowSize);
-
-  const firstLength = Math.min(windowSize, input.length);
-  output.set(input.subarray(0, firstLength), 0);
-
-  let previousInputPosition = 0;
-
-  for (
-    let outputPosition = synthesisHop;
-    outputPosition < targetLength;
-    outputPosition += synthesisHop
-  ) {
-    const expectedInputPosition = Math.round(
-      previousInputPosition + synthesisHop * rate
-    );
-
-    const minimumPosition = Math.max(
-      0,
-      expectedInputPosition - searchRange
-    );
-
-    const maximumPosition = Math.min(
-      input.length - windowSize,
-      expectedInputPosition + searchRange
-    );
-
-    let bestPosition = Math.max(
-      0,
-      Math.min(expectedInputPosition, input.length - windowSize)
-    );
-
-    let bestScore = -Infinity;
-
-    for (
-      let candidate = minimumPosition;
-      candidate <= maximumPosition;
-      candidate += 32
-    ) {
-      let correlation = 0;
-      let inputEnergy = 0;
-      let outputEnergy = 0;
-
-      for (let j = 0; j < overlap; j += 8) {
-        const a = output[outputPosition + j];
-        const b = input[candidate + j];
-
-        correlation += a * b;
-        inputEnergy += b * b;
-        outputEnergy += a * a;
-      }
-
-      const score = correlation /
-        Math.sqrt((inputEnergy + 1e-9) * (outputEnergy + 1e-9));
-
-      if (score > bestScore) {
-        bestScore = score;
-        bestPosition = candidate;
-      }
-    }
-
-    const copyLength = Math.min(
-      windowSize,
-      targetLength - outputPosition
-    );
-
-    for (let j = 0; j < copyLength; j++) {
-      const sourceIndex = bestPosition + j;
-
-      if (sourceIndex >= input.length) break;
-
-      if (j < overlap) {
-        const blend = j / overlap;
-
-        output[outputPosition + j] =
-          output[outputPosition + j] * (1 - blend) +
-          input[sourceIndex] * blend;
-      } else {
-        output[outputPosition + j] = input[sourceIndex];
-      }
-    }
-
-    previousInputPosition = bestPosition;
-  }
-
-  return {
-    audio: output.subarray(0, targetLength),
-    sampling_rate: sampleRate
-  };
 }
 
 function renderVoices() {
@@ -435,12 +325,16 @@ if (ui.text) {
 if (ui.clear) {
   ui.clear.addEventListener("click", () => {
     ui.text.value = "";
-    if (ui.charCount) ui.charCount.textContent = "0 characters";
+
+    if (ui.charCount) {
+      ui.charCount.textContent = "0 characters";
+    }
   });
 }
 
 function updateDuration() {
   const minutes = Math.max(0, Number(ui.minutes?.value) || 0);
+
   const seconds = Math.max(
     0,
     Math.min(59, Number(ui.seconds?.value) || 0)
@@ -466,9 +360,83 @@ ui.speed?.addEventListener("input", () => {
   }
 });
 
-// Keep selected speech speed. Duration adjustment happens afterwards.
 function calculateSpeed() {
-  return Number(ui.speed?.value) || 1;
+  const speed = Number(ui.speed?.value) || 1;
+  return Math.max(0.5, Math.min(2, speed));
+}
+
+function getTargetDuration() {
+  const minutes = Math.max(0, Number(ui.minutes?.value) || 0);
+  const seconds = Math.max(0, Number(ui.seconds?.value) || 0);
+
+  return minutes * 60 + seconds;
+}
+
+function getAudioDuration(audio) {
+  if (
+    !audio?.audio?.length ||
+    !audio?.sampling_rate
+  ) {
+    return 0;
+  }
+
+  return audio.audio.length / audio.sampling_rate;
+}
+
+function formatDuration(duration) {
+  const mins = Math.floor(duration / 60);
+  const secs = Math.floor(duration % 60);
+
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+// Adjust duration using Kokoro's own speed control.
+// No artificial audio stretching is performed.
+async function generateAudioForTarget(tts, text, voice, selectedSpeed, targetDuration) {
+  let audio = await tts.generate(text, {
+    voice,
+    speed: selectedSpeed
+  });
+
+  const firstDuration = getAudioDuration(audio);
+
+  if (!targetDuration || firstDuration <= 0) {
+    return {
+      audio,
+      actualSpeed: selectedSpeed,
+      adjusted: false
+    };
+  }
+
+  const suggestedSpeed =
+    selectedSpeed * (firstDuration / targetDuration);
+
+  const adjustedSpeed = Math.max(
+    0.5,
+    Math.min(2, suggestedSpeed)
+  );
+
+  const speedDifference =
+    Math.abs(adjustedSpeed - selectedSpeed);
+
+  if (speedDifference < 0.05) {
+    return {
+      audio,
+      actualSpeed: selectedSpeed,
+      adjusted: false
+    };
+  }
+
+  const secondAudio = await tts.generate(text, {
+    voice,
+    speed: adjustedSpeed
+  });
+
+  return {
+    audio: secondAudio,
+    actualSpeed: adjustedSpeed,
+    adjusted: true
+  };
 }
 
 function setProgress(message, percent) {
@@ -477,7 +445,10 @@ function setProgress(message, percent) {
   if (ui.progressBar) ui.progressBar.style.width = `${percent}%`;
 }
 
-// Main Text to Speech generation.
+// ==========================================
+// MAIN TEXT TO SPEECH GENERATION
+// ==========================================
+
 ui.generate?.addEventListener("click", async () => {
   clearError();
 
@@ -490,7 +461,11 @@ ui.generate?.addEventListener("click", async () => {
   }
 
   ui.generate.disabled = true;
-  if (ui.generateText) ui.generateText.textContent = "Generating...";
+
+  if (ui.generateText) {
+    ui.generateText.textContent = "Generating...";
+  }
+
   ui.progressWrap?.classList.remove("hidden");
   ui.result?.classList.add("hidden");
 
@@ -499,43 +474,41 @@ ui.generate?.addEventListener("click", async () => {
 
     const tts = await loadEngine();
 
-    setProgress("Generating your voice...", 40);
+    const selectedSpeed = calculateSpeed();
+    const targetDuration = getTargetDuration();
 
-    const speed = calculateSpeed();
+    setProgress("Generating your original AI voice...", 35);
 
-    const generatedAudio = await tts.generate(text, {
-      voice: selectedVoice,
-      speed
-    });
+    const result = await generateAudioForTarget(
+      tts,
+      text,
+      selectedVoice,
+      selectedSpeed,
+      targetDuration
+    );
 
-    const targetDuration =
-      (Number(ui.minutes?.value) || 0) * 60 +
-      (Number(ui.seconds?.value) || 0);
+    const audio = result.audio;
 
-    setProgress("Adjusting audio duration...", 70);
-
-    const audio = targetDuration > 0
-      ? stretchAudioToDuration(generatedAudio, targetDuration)
-      : generatedAudio;
-
-    setProgress("Converting audio to MP3...", 85);
+    setProgress("Converting original voice to MP3...", 80);
 
     const blob = createMp3(audio);
 
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    if (audioUrl) {
+      URL.revokeObjectURL(audioUrl);
+    }
 
     audioUrl = URL.createObjectURL(blob);
 
-    if (ui.player) ui.player.src = audioUrl;
+    if (ui.player) {
+      ui.player.src = audioUrl;
+    }
 
-    const duration = audio.audio.length / audio.sampling_rate;
-    const mins = Math.floor(duration / 60);
-    const secs = Math.floor(duration % 60);
+    const duration = getAudioDuration(audio);
+    const durationText = formatDuration(duration);
 
-    const durationText =
-      `${mins}:${String(secs).padStart(2, "0")}`;
-
-    if (ui.audioName) ui.audioName.textContent = "Voice Studio Audio";
+    if (ui.audioName) {
+      ui.audioName.textContent = "Voice Studio Audio";
+    }
 
     if (ui.audioDetails) {
       ui.audioDetails.textContent =
@@ -543,11 +516,19 @@ ui.generate?.addEventListener("click", async () => {
     }
 
     if (ui.durationResult) {
-      ui.durationResult.textContent =
-        `Actual generated audio duration: ${durationText}`;
+      if (targetDuration > 0) {
+        const targetText = formatDuration(targetDuration);
+
+        ui.durationResult.textContent =
+          `Target: ${targetText} • Actual: ${durationText} • AI speed: ${result.actualSpeed.toFixed(2)}×`;
+      } else {
+        ui.durationResult.textContent =
+          `Actual generated audio duration: ${durationText}`;
+      }
     }
 
     ui.result?.classList.remove("hidden");
+
     setProgress("MP3 generated successfully!", 100);
 
     ui.result?.scrollIntoView({
@@ -566,11 +547,17 @@ ui.generate?.addEventListener("click", async () => {
 
   } finally {
     ui.generate.disabled = false;
-    if (ui.generateText) ui.generateText.textContent = "Generate voice";
+
+    if (ui.generateText) {
+      ui.generateText.textContent = "Generate voice";
+    }
   }
 });
 
-// Download main Text to Speech audio.
+// ==========================================
+// DOWNLOAD MAIN TEXT TO SPEECH AUDIO
+// ==========================================
+
 ui.download?.addEventListener("click", () => {
   if (!audioUrl) {
     showError("Generate audio before downloading.");
@@ -800,7 +787,9 @@ function createSyncAudioResult() {
 function clearSyncAudioResult() {
   const container = $("syncAudioResult");
 
-  if (container) container.remove();
+  if (container) {
+    container.remove();
+  }
 
   if (syncAudioUrl) {
     URL.revokeObjectURL(syncAudioUrl);
@@ -835,13 +824,21 @@ if (videoFile && sourceVideo) {
     }
 
     const captionList = $("detectedCaptionsList");
-    if (captionList) captionList.remove();
+
+    if (captionList) {
+      captionList.remove();
+    }
 
     uploadedVideoUrl = URL.createObjectURL(file);
     sourceVideo.src = uploadedVideoUrl;
 
-    if (videoPreviewArea) videoPreviewArea.hidden = false;
-    if (videoFileName) videoFileName.textContent = file.name;
+    if (videoPreviewArea) {
+      videoPreviewArea.hidden = false;
+    }
+
+    if (videoFileName) {
+      videoFileName.textContent = file.name;
+    }
 
     if (captionStatus) {
       captionStatus.textContent =
@@ -957,7 +954,9 @@ if (detectCaptionsBtn) {
     detectCaptionsBtn.disabled = true;
     detectCaptionsBtn.textContent = "Scanning captions...";
 
-    if (videoGenerateBtn) videoGenerateBtn.disabled = true;
+    if (videoGenerateBtn) {
+      videoGenerateBtn.disabled = true;
+    }
 
     clearSyncAudioResult();
     detectedCaptions = [];
@@ -1065,7 +1064,9 @@ if (detectCaptionsBtn) {
         `Caption detection failed: ${error.message}`;
 
     } finally {
-      if (worker) await worker.terminate();
+      if (worker) {
+        await worker.terminate();
+      }
 
       detectCaptionsBtn.disabled = false;
       detectCaptionsBtn.textContent = "Detect captions";
@@ -1147,6 +1148,7 @@ function buildSynchronizedAudio(voices, videoDuration) {
     );
 
     const availableSamples = totalSamples - startSample;
+
     const copyLength = Math.min(
       item.audio.length,
       availableSamples
@@ -1265,13 +1267,15 @@ if (videoGenerateBtn) {
 
       const blob = createMp3(timedAudio);
 
-      if (syncAudioUrl) URL.revokeObjectURL(syncAudioUrl);
+      if (syncAudioUrl) {
+        URL.revokeObjectURL(syncAudioUrl);
+      }
 
       syncAudioUrl = URL.createObjectURL(blob);
 
       const resultContainer = createSyncAudioResult();
-      const player = resultContainer.querySelector("#syncAudioPlayer");
 
+      const player = resultContainer.querySelector("#syncAudioPlayer");
       player.src = syncAudioUrl;
 
       const mins = Math.floor(sourceVideo.duration / 60);
